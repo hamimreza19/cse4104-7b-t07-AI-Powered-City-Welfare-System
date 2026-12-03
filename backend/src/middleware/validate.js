@@ -1,7 +1,5 @@
 const AppError = require('../utils/AppError');
 
-// Usage: router.post('/x', validate(schema), controller)
-// Validated data is stored in req.validated[source]
 const validate = (schema, source = 'body') => (req, res, next) => {
   const result = schema.safeParse(req[source]);
   if (!result.success) {
@@ -14,5 +12,4 @@ const validate = (schema, source = 'body') => (req, res, next) => {
   req.validated[source] = result.data;
   next();
 };
-
 module.exports = validate;
