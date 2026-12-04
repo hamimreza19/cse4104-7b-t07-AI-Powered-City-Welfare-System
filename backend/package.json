@@ -4,6 +4,7 @@
   "description": "AI-Powered City Welfare System backend",
   "main": "src/server.js",
   "scripts": {
+    
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
     "test": "jest --runInBand",
@@ -12,6 +13,10 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:studio": "prisma studio"
   },
+  "jest": {
+  "testEnvironment": "node",
+  "setupFiles": ["./tests/setup.js"]
+},
   "keywords": [],
   "author": "",
   "license": "ISC",
