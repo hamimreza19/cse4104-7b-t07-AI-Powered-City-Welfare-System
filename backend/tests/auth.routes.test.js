@@ -10,7 +10,7 @@ const prisma = require('../src/config/prisma');
 const app = require('../src/app');
 
 const storedUser = (extra = {}) => ({
-  id: 1, fullName: 'Rahim Uddin', email: 'r@e.com', role: 'citizen',
+  id: 1, fullName: 'Hamim Reza', email: 'hamim@email.com', role: 'citizen',
   isActive: true, preferredLanguage: 'en', createdAt: new Date(),
   passwordHash: bcrypt.hashSync('Secret@123', 4), ...extra,
 });
@@ -22,7 +22,7 @@ describe('POST /api/v1/auth/register', () => {
     prisma.user.findUnique.mockResolvedValue(null);
     prisma.user.create.mockResolvedValue({ id: 9 });
     const r = await request(app).post('/api/v1/auth/register')
-      .send({ full_name: 'Rahim', email: 'r@e.com', password: 'Secret@123' });
+      .send({ full_name: 'Hamim Reza', email: 'hamim@email.com', password: 'Secret@123' });
     expect(r.status).toBe(201);
     expect(r.body.data.id).toBe(9);
   });
@@ -57,7 +57,7 @@ describe('login, me and logout', () => {
     const login = await request(app).post('/api/v1/auth/login')
       .send({ email: 'hamim@email.com', password: 'Secret@123' });
     expect(login.status).toBe(200);
-    expect(login.body.data.user).toEqual({ id: 1, name: 'Rahim Uddin', role: 'citizen' });
+    expect(login.body.data.user).toEqual({ id: 1, name: 'Hamim Reza', role: 'citizen' });
 
     const token = login.body.data.token;
     const me = await request(app).get('/api/v1/auth/me').set('Authorization', `Bearer ${token}`);
