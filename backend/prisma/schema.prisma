@@ -1,0 +1,422 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum UserRole {
+  citizen
+  moderator
+  administrator
+
+  @@map("user_role")
+}
+
+enum ReviewStatus {
+  pending
+  verified
+  rejected
+
+  @@map("review_status")
+}
+
+enum SubscriptionTopic {
+  waterlogging
+  outage
+
+  @@map("subscription_topic")
+}
+
+enum AuthorityType {
+  electricity
+  city_corporation
+
+  @@map("authority_type")
+}
+
+enum CityCategory {
+  garbage
+  damaged_road
+  pothole
+  broken_streetlight
+  drainage
+  other
+
+  @@map("city_category")
+}
+
+enum CityStatus {
+  submitted
+  under_review
+  forwarded
+  in_progress
+  resolved
+
+  @@map("city_status")
+}
+
+enum ItemType {
+  lost
+  found
+
+  @@map("item_type")
+}
+
+enum ItemStatus {
+  active
+  claimed
+  returned
+  removed
+
+  @@map("item_status")
+}
+
+enum ClaimStatus {
+  pending
+  approved
+  rejected
+
+  @@map("claim_status")
+}
+
+model User {
+  id                Int      @id @default(autoincrement())
+  fullName          String   @map("full_name") @db.VarChar(120)
+  email             String   @unique @db.VarChar(150)
+  phone             String?  @db.VarChar(20) // PRIVATE
+  passwordHash      String   @map("password_hash") @db.VarChar(255)
+  role              UserRole @default(citizen)
+  preferredLanguage String?  @default("en") @map("preferred_language") @db.VarChar(5)
+  isActive          Boolean  @default(true) @map("is_active")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  subscriptions        AreaSubscription[]
+  notifications        Notification[]
+  moderationLogs       ModerationLog[]
+  newsReviewed         WaterloggingNews[]    @relation("NewsReviewer")
+  waterloggingReports  WaterloggingReport[]  @relation("WaterReporter")
+  waterloggingReviewed WaterloggingReport[]  @relation("WaterReviewer")
+  outageNoticesCreated OutageNotice[]
+  outageObservations   OutageObservation[]
+  cityReports          CityReport[]
+  cityReportUpdates    CityReportUpdate[]
+  items                LostFoundItem[]
+  claims               Claim[]               @relation("Claimant")
+  claimsReviewed       Claim[]               @relation("ClaimReviewer")
+  messagesSent         LostFoundMessage[]    @relation("MessageSender")
+  messagesReceived     LostFoundMessage[]    @relation("MessageReceiver")
+  listingReports       ListingReport[]
+
+  @@map("users")
+}
+model Area {
+  id        Int      @id @default(autoincrement())
+  nameEn    String   @map("name_en") @db.VarChar(120)
+  nameBn    String?  @map("name_bn") @db.VarChar(120)
+  latitude  Decimal? @db.Decimal(9, 6)
+  longitude Decimal? @db.Decimal(9, 6)
+
+  subscriptions       AreaSubscription[]
+  news                WaterloggingNews[]
+  waterloggingReports WaterloggingReport[]
+  outageNotices       OutageNotice[]
+  outageObservations  OutageObservation[]
+  cityReports         CityReport[]
+  items               LostFoundItem[]
+
+  @@map("areas")
+}
+
+model Authority {
+  id           Int           @id @default(autoincrement())
+  name         String        @db.VarChar(150)
+  type         AuthorityType
+  contactEmail String?       @map("contact_email") @db.VarChar(150)
+
+  outageNotices OutageNotice[]
+  forwardedCityReports CityReport[]
+
+  @@map("authorities")
+}
+
+model AreaSubscription {
+  id        Int               @id @default(autoincrement())
+  userId    Int               @map("user_id")
+  areaId    Int               @map("area_id")
+  topic     SubscriptionTopic
+  createdAt DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id])
+  area Area @relation(fields: [areaId], references: [id])
+
+  @@unique([userId, areaId, topic])
+  @@map("area_subscriptions")
+}
+
+model Notification {
+  id          Int      @id @default(autoincrement())
+  userId      Int      @map("user_id")
+  type        String   @db.VarChar(30) // flood_alert, outage_alert, report_update, match, claim_update
+  title       String   @db.VarChar(200)
+  message     String
+  relatedType String?  @map("related_type") @db.VarChar(30)
+  relatedId   Int?     @map("related_id")
+  isRead      Boolean  @default(false) @map("is_read")
+  emailSent   Boolean  @default(false) @map("email_sent")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId, isRead])
+  @@map("notifications")
+}
+
+model ModerationLog {
+  id         Int      @id @default(autoincrement())
+  actorId    Int      @map("actor_id")
+  action     String   @db.VarChar(50) // verify, reject, forward, remove, approve_claim
+  targetType String   @map("target_type") @db.VarChar(50)
+  targetId   Int      @map("target_id")
+  note       String?  @db.VarChar(300)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  actor User @relation(fields: [actorId], references: [id])
+
+  @@index([createdAt])
+  @@map("moderation_logs")
+}
+
+model WaterloggingNews {
+  id                Int          @id @default(autoincrement())
+  title             String       @db.VarChar(300)
+  summary           String?
+  sourceName        String       @map("source_name") @db.VarChar(150)
+  url               String?      @unique @db.VarChar(500)
+  language          String?      @db.VarChar(5) // en or bn
+  publishedAt       DateTime?    @map("published_at") @db.Timestamptz(6)
+  areaId            Int?         @map("area_id")
+  locationUncertain Boolean      @default(false) @map("location_uncertain")
+  isWaterlogging    Boolean?     @map("is_waterlogging") // NLP suggestion only
+  nlpConfidence     Decimal?     @map("nlp_confidence") @db.Decimal(4, 3)
+  status            ReviewStatus @default(pending)
+  reviewedById      Int?         @map("reviewed_by")
+  reviewedAt        DateTime?    @map("reviewed_at") @db.Timestamptz(6)
+  isArchived        Boolean      @default(false) @map("is_archived")
+  createdAt         DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  area       Area? @relation(fields: [areaId], references: [id])
+  reviewedBy User? @relation("NewsReviewer", fields: [reviewedById], references: [id])
+
+  @@index([isArchived, publishedAt])
+  @@map("waterlogging_news")
+}
+
+model WaterloggingReport {
+  id           Int          @id @default(autoincrement())
+  userId       Int          @map("user_id")
+  areaId       Int?         @map("area_id")
+  latitude     Decimal      @db.Decimal(9, 6)
+  longitude    Decimal      @db.Decimal(9, 6)
+  description  String
+  photoUrl     String?      @map("photo_url") @db.VarChar(500)
+  observedAt   DateTime     @map("observed_at") @db.Timestamptz(6)
+  status       ReviewStatus @default(pending)
+  reviewedById Int?         @map("reviewed_by")
+  reviewedAt   DateTime?    @map("reviewed_at") @db.Timestamptz(6)
+  mergedIntoId Int?         @map("merged_into")
+  isArchived   Boolean      @default(false) @map("is_archived")
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user       User                 @relation("WaterReporter", fields: [userId], references: [id])
+  area       Area?                @relation(fields: [areaId], references: [id])
+  reviewedBy User?                @relation("WaterReviewer", fields: [reviewedById], references: [id])
+  mergedInto WaterloggingReport?  @relation("WaterMerge", fields: [mergedIntoId], references: [id])
+  mergedFrom WaterloggingReport[] @relation("WaterMerge")
+
+  @@index([areaId, status])
+  @@index([observedAt])
+  @@map("waterlogging_reports")
+}
+
+model OutageNotice {
+  id              Int       @id @default(autoincrement())
+  authorityId     Int       @map("authority_id")
+  areaId          Int       @map("area_id")
+  createdById     Int       @map("created_by")
+  startTime       DateTime  @map("start_time") @db.Timestamptz(6)
+  durationMinutes Int       @map("duration_minutes")
+  reason          String?   @db.VarChar(300)
+  source          String    @db.VarChar(200)
+  isCancelled     Boolean   @default(false) @map("is_cancelled")
+  restoredAt      DateTime? @map("restored_at") @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  authority Authority @relation(fields: [authorityId], references: [id])
+  area      Area      @relation(fields: [areaId], references: [id])
+  createdBy User      @relation(fields: [createdById], references: [id])
+
+  @@index([areaId, startTime])
+  @@map("outage_notices")
+}
+
+model OutageObservation {
+  id          Int      @id @default(autoincrement())
+  userId      Int      @map("user_id")
+  areaId      Int      @map("area_id")
+  latitude    Decimal? @db.Decimal(9, 6)
+  longitude   Decimal? @db.Decimal(9, 6)
+  description String?  @db.VarChar(500)
+  observedAt  DateTime @map("observed_at") @db.Timestamptz(6)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id])
+  area Area @relation(fields: [areaId], references: [id])
+
+  @@index([areaId, observedAt])
+  @@map("outage_observations")
+}
+model CityReport {
+  id          Int          @id @default(autoincrement())
+  userId      Int          @map("user_id")
+  areaId      Int?         @map("area_id")
+  category    CityCategory
+  description String
+  photoUrl    String       @map("photo_url") @db.VarChar(500)
+  latitude    Decimal      @db.Decimal(9, 6)
+  longitude   Decimal      @db.Decimal(9, 6)
+  status      CityStatus   @default(submitted)
+  forwardedToId Int?       @map("forwarded_to")
+  duplicateOfId Int?       @map("duplicate_of")
+  // Gemini output: suggestions only, a human decides (FR-16)
+  aiCategory  CityCategory? @map("ai_category")
+  aiSummary   String?       @map("ai_summary")
+  aiSeverity  String?       @map("ai_severity") @db.VarChar(20) // low, medium, high
+  isSpam      Boolean      @default(false) @map("is_spam")
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user        User             @relation(fields: [userId], references: [id])
+  area        Area?            @relation(fields: [areaId], references: [id])
+  forwardedTo Authority?       @relation(fields: [forwardedToId], references: [id])
+  duplicateOf CityReport?      @relation("CityDuplicate", fields: [duplicateOfId], references: [id])
+  duplicates  CityReport[]     @relation("CityDuplicate")
+  updates     CityReportUpdate[]
+
+  @@index([status, category])
+  @@index([areaId])
+  @@map("city_reports")
+}
+model CityReportUpdate {
+  id            Int        @id @default(autoincrement())
+  reportId      Int        @map("report_id")
+  updatedById   Int        @map("updated_by")
+  newStatus     CityStatus @map("new_status")
+  note          String?    @db.VarChar(300)
+  proofPhotoUrl String?    @map("proof_photo_url") @db.VarChar(500) // FR-33
+  createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  report    CityReport @relation(fields: [reportId], references: [id])
+  updatedBy User       @relation(fields: [updatedById], references: [id])
+
+  @@index([reportId])
+  @@map("city_report_updates")
+}
+
+model LostFoundItem {
+  id                   Int        @id @default(autoincrement())
+  userId               Int        @map("user_id")
+  areaId               Int?       @map("area_id")
+  itemType             ItemType   @map("item_type")
+  itemName             String     @map("item_name") @db.VarChar(150)
+  category             String     @db.VarChar(50)
+  description          String
+  photoUrl             String     @map("photo_url") @db.VarChar(500)
+  eventDate            DateTime   @map("event_date") @db.Date
+  latitude             Decimal?   @db.Decimal(9, 6)
+  longitude            Decimal?   @db.Decimal(9, 6)
+  status               ItemStatus @default(active)
+  verificationQuestion String?    @map("verification_question") @db.VarChar(300)
+  // PRIVATE: never in public API responses (FR-36, FR-56)
+  gdNumber             String?    @map("gd_number") @db.VarChar(50)
+  gdPoliceStation      String?    @map("gd_police_station") @db.VarChar(120)
+  gdDate               DateTime?  @map("gd_date") @db.Date
+  createdAt            DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user         User               @relation(fields: [userId], references: [id])
+  area         Area?              @relation(fields: [areaId], references: [id])
+  lostMatches  LostFoundMatch[]   @relation("LostSide")
+  foundMatches LostFoundMatch[]   @relation("FoundSide")
+  claims       Claim[]
+  messages     LostFoundMessage[]
+  reports      ListingReport[]
+
+  @@index([itemType, category, status])
+  @@index([areaId, eventDate])
+  @@map("lost_found_items")
+}
+model LostFoundMatch {
+  id              Int      @id @default(autoincrement())
+  lostItemId      Int      @map("lost_item_id")
+  foundItemId     Int      @map("found_item_id")
+  similarityScore Decimal  @map("similarity_score") @db.Decimal(4, 3)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  lostItem  LostFoundItem @relation("LostSide", fields: [lostItemId], references: [id])
+  foundItem LostFoundItem @relation("FoundSide", fields: [foundItemId], references: [id])
+
+  @@unique([lostItemId, foundItemId])
+  @@map("lost_found_matches")
+}
+
+model Claim {
+  id                 Int         @id @default(autoincrement())
+  itemId             Int         @map("item_id")
+  claimantId         Int         @map("claimant_id")
+  proofDescription   String      @map("proof_description")
+  proofPhotoUrl      String?     @map("proof_photo_url") @db.VarChar(500)
+  verificationAnswer String?     @map("verification_answer") @db.VarChar(300)
+  status             ClaimStatus @default(pending)
+  reviewedById       Int?        @map("reviewed_by")
+  reviewedAt         DateTime?   @map("reviewed_at") @db.Timestamptz(6)
+  createdAt          DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  item       LostFoundItem @relation(fields: [itemId], references: [id])
+  claimant   User          @relation("Claimant", fields: [claimantId], references: [id])
+  reviewedBy User?         @relation("ClaimReviewer", fields: [reviewedById], references: [id])
+
+  @@index([itemId, status])
+  @@map("claims")
+}
+
+model LostFoundMessage {
+  id         Int      @id @default(autoincrement())
+  itemId     Int      @map("item_id")
+  senderId   Int      @map("sender_id")
+  receiverId Int      @map("receiver_id")
+  message    String
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  item     LostFoundItem @relation(fields: [itemId], references: [id])
+  sender   User          @relation("MessageSender", fields: [senderId], references: [id])
+  receiver User          @relation("MessageReceiver", fields: [receiverId], references: [id])
+
+  @@index([itemId, createdAt])
+  @@map("lost_found_messages")
+}
+
+model ListingReport {
+  id         Int          @id @default(autoincrement())
+  itemId     Int          @map("item_id")
+  reporterId Int          @map("reporter_id")
+  reason     String       @db.VarChar(300)
+  status     ReviewStatus @default(pending)
+  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  item     LostFoundItem @relation(fields: [itemId], references: [id])
+  reporter User          @relation(fields: [reporterId], references: [id])
+
+  @@map("listing_reports")
+}
