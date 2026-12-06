@@ -1,6 +1,16 @@
 const app = require('./app');
-const env = require('./config/env');
+const envModule = require('./config/env');
+const env = envModule.env || envModule; // works whichever way env.js exports
 
-app.listen(env.port, () => {
+const server = app.listen(env.port, (err) => {
+  if (err) {
+    console.error('Failed to start server:', err.message);
+    process.exit(1);
+  }
   console.log(`Server running on http://localhost:${env.port}/api/v1`);
+});
+
+server.on('error', (err) => {
+  console.error('Server error:', err.message);
+  process.exit(1);
 });
