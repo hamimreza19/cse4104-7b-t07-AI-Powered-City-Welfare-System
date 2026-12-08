@@ -252,6 +252,7 @@ model OutageNotice {
   reason          String?   @db.VarChar(300)
   source          String    @db.VarChar(200)
   isCancelled     Boolean   @default(false) @map("is_cancelled")
+  publishedAt     DateTime? @map("published_at") @db.Timestamptz(6)
   restoredAt      DateTime? @map("restored_at") @db.Timestamptz(6)
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
