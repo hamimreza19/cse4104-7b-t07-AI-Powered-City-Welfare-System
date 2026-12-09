@@ -11,6 +11,9 @@ router.use('/outages', require('./outage.routes'));
 router.use('/items', require('./items.routes'));
 router.use('/claims', require('./claims.routes'));
 router.use('/moderation', require('./lostFoundModeration.routes'));
+router.use('/notifications', require('./notification.routes'));
+router.use('/map', require('./map.routes'));
+router.use('/admin', require('./admin.routes'));
 
 // Added in later steps:
 // router.use('/city-reports', require('./cityReport.routes'));

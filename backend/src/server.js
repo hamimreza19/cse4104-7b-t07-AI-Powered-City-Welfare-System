@@ -1,8 +1,11 @@
+const emailJob = require('./jobs/emailJob');
 const app = require('./app');
 const envModule = require('./config/env');
 const env = envModule.env || envModule; // works whichever way env.js exports
 
 const server = app.listen(env.port, (err) => {
+  if (emailJob.start()) 
+    console.log('Email job started (every 60 seconds).');
   if (err) {
     console.error('Failed to start server:', err.message);
     process.exit(1);
