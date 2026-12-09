@@ -8,6 +8,9 @@ router.use('/waterlogging', require('./waterlogging.routes'));
 router.use('/news', require('./news.routes'));
 router.use('/city-reports', require('./cityReport.routes'));
 router.use('/outages', require('./outage.routes'));
+router.use('/items', require('./items.routes'));
+router.use('/claims', require('./claims.routes'));
+router.use('/moderation', require('./lostFoundModeration.routes'));
 
 // Added in later steps:
 // router.use('/city-reports', require('./cityReport.routes'));
