@@ -44,6 +44,9 @@ const PUBLIC = [
   'GET /api/v1/items',
   'GET /api/v1/items/:id',
   'GET /api/v1/map',
+    'GET /api/v1/outages',
+  'GET /api/v1/outages/:id',
+  'GET /api/v1/news',
 ];
 
 // Who is allowed. Anyone not listed must get 403. (Moderators are always also allowed where
@@ -73,6 +76,18 @@ const ROLES = {
   'GET /api/v1/claims/mine': ['citizen'],
   'GET /api/v1/moderation/items': ['moderator', 'administrator'],
   'DELETE /api/v1/moderation/items/:id': ['moderator', 'administrator'],
+    'POST /api/v1/outages': ['moderator', 'administrator'],
+  'PATCH /api/v1/outages/:id': ['moderator', 'administrator'],
+  'POST /api/v1/outages/:id/publish': ['moderator', 'administrator'],
+  'POST /api/v1/outages/:id/cancel': ['moderator', 'administrator'],
+  'POST /api/v1/outages/:id/restore': ['moderator', 'administrator'],
+  'GET /api/v1/outages/observations': ['moderator', 'administrator'],
+  'POST /api/v1/outages/observations': ['citizen'],
+  'GET /api/v1/news/review': ['moderator', 'administrator'],
+  'POST /api/v1/news/collect': ['moderator', 'administrator'],
+  'POST /api/v1/news': ['moderator', 'administrator'],
+  'PATCH /api/v1/news/:id/review': ['moderator', 'administrator'],
+  'DELETE /api/v1/news/:id': ['moderator', 'administrator'],
   'GET /api/v1/admin/dashboard': ['administrator'],
   'GET /api/v1/admin/logs': ['administrator'],
 };

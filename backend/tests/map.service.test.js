@@ -46,3 +46,17 @@ test('a failing layer is reported while the other layers still load', async () =
   expect(r.failed_layers).toEqual(['city_reports']);
   expect(r.counts.waterlogging).toBe(1);
 });
+test('outages layer: shows ongoing and soon-to-start published notices at the area centre, hides ended ones', async () => {
+  const H = 3600 * 1000;
+  const area = { nameEn: 'Boyra', latitude: '22.80', longitude: '89.55' };
+  const n = (id, startH, dur, a = area) => ({ id, startTime: new Date(Date.now() + startH * H), durationMinutes: dur, isCancelled: false, publishedAt: new Date(), restoredAt: null, source: 'DESCO', area: a });
+  prisma.outageNotice.findMany.mockResolvedValue([n(1, -1, 120), n(2, 5, 60), n(3, -10, 60), n(4, 1, 60, { nameEn: 'X', latitude: null, longitude: null })]);
+  const r = await getMap({ layers: ['outages'] });
+  expect(r.counts).toEqual({ outages: 2 });
+  expect(r.features.map((f) => [f.properties.id, f.properties.status])).toEqual([[1, 'ongoing'], [2, 'upcoming']]);
+  expect(r.features[0].geometry.coordinates).toEqual([89.55, 22.8]);
+  const w = prisma.outageNotice.findMany.mock.calls[0][0].where;
+  expect(w).toMatchObject({ isCancelled: false, restoredAt: null, publishedAt: { not: null } });
+  const inBox = await getMap({ layers: ['outages'], bbox: [90, 22, 91, 23] });
+  expect(inBox.counts).toEqual({ outages: 0 });
+});
