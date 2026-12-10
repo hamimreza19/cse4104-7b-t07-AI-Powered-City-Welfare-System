@@ -1,6 +1,7 @@
 const prisma = require('../config/prisma');
 const { toNumber } = require('../utils/serializers');
 const { LAYERS } = require('../validators/map.validator');
+const { outageStatus, endOf } = require('../utils/outageSerializers');
 
 const LIMIT = 300; // per layer, so one busy layer cannot hide the others
 
@@ -14,17 +15,30 @@ const feature = (layer, id, lng, lat, properties) => ({
 
 const WATER_LABEL = { pending: 'Unverified citizen report', verified: 'Verified by moderator' };
 
-async function waterlogging(bbox) {
-  const rows = await prisma.waterloggingReport.findMany({
-    where: { isArchived: false, mergedIntoId: null, status: { in: ['pending', 'verified'] }, ...inBox(bbox) },
-    orderBy: { observedAt: 'desc' },
+
+// Published notices that are ongoing now or start within 24 hours. An outage is shown at the centre
+// of its area (areas are points in this system), so areas without coordinates are skipped.
+async function outages(bbox) {
+  const now = new Date();
+  const rows = await prisma.outageNotice.findMany({
+    where: {
+      isCancelled: false, restoredAt: null, publishedAt: { not: null },
+      startTime: { gte: new Date(now.getTime() - 2880 * 60 * 1000), lte: new Date(now.getTime() + 24 * 3600 * 1000) },
+    },
+    include: { area: true },
+    orderBy: { startTime: 'asc' },
     take: LIMIT,
   });
-  return rows.map((r) =>
-    feature('waterlogging', r.id, r.longitude, r.latitude, {
-      status: r.status, label: WATER_LABEL[r.status], description: r.description, observed_at: r.observedAt,
-    }));
+  return rows
+    .filter((r) => r.area && r.area.latitude != null && r.area.longitude != null && ['upcoming', 'ongoing'].includes(outageStatus(r, now)))
+    .filter((r) => !bbox || (Number(r.area.longitude) >= bbox[0] && Number(r.area.longitude) <= bbox[2] && Number(r.area.latitude) >= bbox[1] && Number(r.area.latitude) <= bbox[3]))
+    .map((r) =>
+      feature('outages', r.id, r.area.longitude, r.area.latitude, {
+        status: outageStatus(r, now), area: r.area.nameEn, start_time: r.startTime, end_time: endOf(r), source: r.source, label: 'Official notice',
+      }));
 }
+
+const LOADERS = { waterlogging, city_reports: cityReports, lost_found: lostFound, outages };
 
 // Spam and duplicate reports are hidden. Resolved problems are no longer shown.
 async function cityReports(bbox) {
@@ -52,8 +66,6 @@ async function lostFound(bbox) {
       item_type: r.itemType, item_name: r.itemName, category: r.category, event_date: r.eventDate.toISOString().slice(0, 10),
     }));
 }
-
-const LOADERS = { waterlogging, city_reports: cityReports, lost_found: lostFound };
 
 // FR-09 / FR-12: one map for all layers. A failing layer is reported, the others still load.
 async function getMap({ layers = LAYERS, bbox } = {}) {

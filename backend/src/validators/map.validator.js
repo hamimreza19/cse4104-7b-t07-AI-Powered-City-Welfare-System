@@ -1,7 +1,7 @@
 const { z } = require('zod');
 
 const blank = (v) => (v === '' || v === null ? undefined : v);
-const LAYERS = ['waterlogging', 'city_reports', 'lost_found'];
+const LAYERS = ['waterlogging', 'city_reports', 'lost_found', 'outages'];
 
 // GET /map?layers=waterlogging,city_reports&bbox=minLng,minLat,maxLng,maxLat
 const mapQuerySchema = z.object({
