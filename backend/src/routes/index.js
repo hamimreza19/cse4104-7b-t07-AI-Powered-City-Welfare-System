@@ -14,6 +14,8 @@ router.use('/moderation', require('./lostFoundModeration.routes'));
 router.use('/notifications', require('./notification.routes'));
 router.use('/map', require('./map.routes'));
 router.use('/admin', require('./admin.routes'));
+router.use('/outages', require('./outage.routes'));
+router.use('/news', require('./news.routes'));
 
 // Added in later steps:
 // router.use('/city-reports', require('./cityReport.routes'));
