@@ -2,7 +2,6 @@ const prisma = require('../config/prisma');
 const AppError = require('../utils/AppError');
 const { serializeUser } = require('../utils/serializers');
 
-// passwordHash is never selected
 const PROFILE_SELECT = {
   id: true,
   fullName: true,
@@ -30,11 +29,7 @@ async function updateProfile(userId, input) {
   return serializeUser(user, { withPhone: true });
 }
 
-// ---------- my submissions (reports and posts made by this citizen) ----------
-
 const short = (text, max = 80) => (text && text.length > max ? `${text.slice(0, max - 1)}…` : text);
-
-// Each module keeps its own status values (see the ER diagram enums)
 const STATUS_BY_TYPE = {
   waterlogging: ['pending', 'verified', 'rejected'],
   outage: [], // outage observations have no status: they are always "unconfirmed"
@@ -127,8 +122,6 @@ async function listSubmissions(userId, { type, status, skip, limit }) {
     // keep only the modules that use this status value
     types = types.filter((t) => STATUS_BY_TYPE[t].includes(status));
   }
-
-  // Newest first across all modules: take enough rows from each, merge, then cut the page
   const take = skip + limit;
   const parts = await Promise.all(
     types.map(async (t) => {
