@@ -5,7 +5,6 @@ const moderation = require('../services/lostFoundModeration.service');
 
 const ok = (res, data, message, status = 200) => res.status(status).json({ success: true, ...(message ? { message } : {}), data });
 
-// ---- items ----
 const createItem = asyncHandler(async (req, res) =>
   ok(res, await items.createItem(req.user.id, req.validated.body, req.images || []), 'Item posted.', 201));
 const listItems = asyncHandler(async (req, res) => res.json(await items.listItems(req.validated.query)));
@@ -19,7 +18,6 @@ const deleteItem = asyncHandler(async (req, res) => {
 });
 const listMatches = asyncHandler(async (req, res) => ok(res, await items.listMatches(req.user, req.validated.params.id)));
 
-// ---- claims ----
 const createClaim = asyncHandler(async (req, res) =>
   ok(res, await claims.createClaim(req.user, req.validated.params.id, req.validated.body, req.images || []), 'Claim submitted.', 201));
 const listClaims = asyncHandler(async (req, res) => ok(res, await claims.listClaims(req.user, req.validated.params.id)));
@@ -29,7 +27,6 @@ const myClaims = asyncHandler(async (req, res) => ok(res, await claims.myClaims(
 const reportItem = asyncHandler(async (req, res) =>
   ok(res, await claims.reportItem(req.user, req.validated.params.id, req.validated.body), 'Report recorded.', 201));
 
-// ---- moderation ----
 const queue = asyncHandler(async (req, res) => res.json(await moderation.queue(req.validated.query)));
 const removeItem = asyncHandler(async (req, res) => {
   await moderation.removeItem(req.user.id, req.validated.params.id, req.validated.query.reason);
