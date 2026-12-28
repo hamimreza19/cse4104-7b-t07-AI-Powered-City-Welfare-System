@@ -15,7 +15,6 @@ const login = asyncHandler(async (req, res) => {
   res.json({ success: true, message: 'Logged in successfully.', data: result });
 });
 
-// JWTs are stateless: the frontend deletes its stored token. The server just confirms.
 const logout = (req, res) => {
   res.json({ success: true, message: 'Logged out successfully.' });
 };
