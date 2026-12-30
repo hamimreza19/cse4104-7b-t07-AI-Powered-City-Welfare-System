@@ -7,16 +7,14 @@ const matching = require('./matching.service');
 
 const AREA = { select: { id: true, nameEn: true, nameBn: true } };
 const isModerator = (u) => Boolean(u) && (u.role === 'moderator' || u.role === 'administrator');
-const day = (s) => new Date(`${s}T00:00:00Z`); // the event_date column is a plain date
+const day = (s) => new Date(`${s}T00:00:00Z`);
 
-// Matching runs after the response is sent. A failure only means no suggestion is made.
 function queueMatching(itemId) {
   setImmediate(() => {
     matching.runForItemId(itemId).catch((err) => console.warn('Matching failed:', err.message));
   });
 }
 
-// FR-34: post a lost or found item. At least one photo is required.
 async function createItem(userId, body, images = []) {
   if (!images[0]) throw new AppError('A photo of the item is required.', 400, 'PHOTO_REQUIRED');
 
@@ -52,8 +50,6 @@ async function createItem(userId, body, images = []) {
   queueMatching(item.id);
   return serializeItem(item, { owner: true });
 }
-
-// FR-38 to FR-40: public search, filters and pagination. Only active posts are listed.
 async function listItems(query) {
   const { page, limit, skip } = getPagination(query);
   const where = { status: 'active' };
@@ -85,7 +81,6 @@ async function loadItem(id) {
   return item;
 }
 
-// Anyone can open a post. The owner also sees GD details and the suggested matches (FR-43, FR-56).
 async function getItem(viewer, id) {
   const item = await loadItem(id);
   const moderator = isModerator(viewer);
@@ -100,8 +95,6 @@ async function getItem(viewer, id) {
 function mustOwn(user, item) {
   if (item.userId !== user.id) throw new AppError('You can only change your own posts.', 403, 'FORBIDDEN');
 }
-
-// FR-37: edit own post
 async function updateItem(user, id, body, images = []) {
   const item = await loadItem(id);
   mustOwn(user, item);
@@ -134,8 +127,6 @@ async function updateItem(user, id, body, images = []) {
   const updated = await prisma.lostFoundItem.update({ where: { id }, data, include: { area: AREA } });
   return serializeItem(updated, { owner: true });
 }
-
-// FR-37 / FR-51: close own post (the item is back with its owner)
 async function closeItem(user, id) {
   const item = await loadItem(id);
   mustOwn(user, item);
@@ -143,16 +134,12 @@ async function closeItem(user, id) {
   const updated = await prisma.lostFoundItem.update({ where: { id }, data: { status: 'returned' }, include: { area: AREA } });
   return serializeItem(updated, { owner: true });
 }
-
-// FR-37: delete own post. The row is kept (status "removed") so claims and the audit trail stay intact.
 async function deleteItem(user, id) {
   const item = await loadItem(id);
   mustOwn(user, item);
   if (item.status === 'removed') throw new AppError('Item not found.', 404, 'ITEM_NOT_FOUND');
   await prisma.lostFoundItem.update({ where: { id }, data: { status: 'removed' } });
 }
-
-// The other side of each saved match. These are suggestions only (FR-43, NFR-30).
 async function matchesFor(itemId) {
   const rows = await prisma.lostFoundMatch.findMany({
     where: { OR: [{ lostItemId: itemId }, { foundItemId: itemId }] },
