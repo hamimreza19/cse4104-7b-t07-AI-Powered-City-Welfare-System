@@ -2,12 +2,8 @@ const prisma = require('../config/prisma');
 const { toNumber } = require('../utils/serializers');
 const { distanceKm } = require('../utils/nearestArea');
 
-// FR-42 / FR-43: compare a lost item with found items and suggest possible matches.
-// This is a transparent text, date and place score. It never decides ownership.
-// Photos are not compared here (that needs the AI service).
-
-const THRESHOLD = 0.4; // minimum score to suggest a match
-const MIN_TEXT = 0.15; // a match needs some real text overlap, not only the same category and date
+const THRESHOLD = 0.4; 
+const MIN_TEXT = 0.15; 
 const WINDOW_DAYS = 60;
 const MAX_CANDIDATES = 200;
 const MAX_MATCHES = 5;
@@ -18,19 +14,18 @@ const STOP = new Set([
   'lost', 'found', 'this', 'that', 'there', 'from', 'by', 'i', 'me', 'we',
 ]);
 
-// Works for English and Bangla letters (\p{M} keeps Bangla vowel signs inside the word)
 function tokenize(s) {
   return String(s || '')
     .toLowerCase()
     .split(/[^\p{L}\p{M}\p{N}]+/u)
     .filter((t) => t.length >= 2 && !STOP.has(t))
-    .map((t) => (t.length > 3 && t.endsWith('s') ? t.slice(0, -1) : t)); // light plural stemming
+    .map((t) => (t.length > 3 && t.endsWith('s') ? t.slice(0, -1) : t));
 }
 
 function vector(item) {
   const v = new Map();
   const add = (tokens, w) => tokens.forEach((t) => v.set(t, (v.get(t) || 0) + w));
-  add(tokenize(item.itemName), 2); // the item name counts double
+  add(tokenize(item.itemName), 2); 
   add(tokenize(item.description), 1);
   return v;
 }
@@ -52,7 +47,7 @@ function placeScore(a, b) {
   const la = toNumber(a.latitude), oa = toNumber(a.longitude), lb = toNumber(b.latitude), ob = toNumber(b.longitude);
   if (la != null && oa != null && lb != null && ob != null) return Math.max(0, 1 - distanceKm(la, oa, lb, ob) / 5);
   if (a.areaId && b.areaId) return a.areaId === b.areaId ? 0.7 : 0.1;
-  return 0.3; // unknown place: neutral
+  return 0.3;
 }
 
 function scorePair(a, b) {
@@ -60,8 +55,6 @@ function scorePair(a, b) {
   const score = 0.6 * text + 0.15 * dateScore(a, b) + 0.15 * placeScore(a, b) + 0.1 * (a.category === b.category ? 1 : 0);
   return { score: Math.round(Math.min(score, 1) * 1000) / 1000, text };
 }
-
-// Compare one new item with the opposite kind of items and save the best matches (FR-44)
 async function findMatchesFor(item) {
   const opposite = item.itemType === 'lost' ? 'found' : 'lost';
   const from = new Date(new Date(item.eventDate).getTime() - WINDOW_DAYS * DAY);
@@ -72,7 +65,7 @@ async function findMatchesFor(item) {
       itemType: opposite,
       status: 'active',
       category: item.category,
-      userId: { not: item.userId }, // never match a person with their own post
+      userId: { not: item.userId },
       eventDate: { gte: from, lte: to },
     },
     orderBy: { createdAt: 'desc' },
@@ -104,8 +97,6 @@ async function findMatchesFor(item) {
     data: fresh.map((g) => ({ lostItemId: g.lostItemId, foundItemId: g.foundItemId, similarityScore: g.score })),
     skipDuplicates: true,
   });
-
-  // FR-44: both owners are told about a possible match (a suggestion, not a confirmation)
   const notes = [];
   for (const g of fresh) {
     const base = { type: 'match', relatedType: 'lost_found_item' };
@@ -129,5 +120,4 @@ async function runForItemId(id) {
   if (!item || item.status !== 'active') return [];
   return findMatchesFor(item);
 }
-
 module.exports = { tokenize, cosine, vector, scorePair, findMatchesFor, runForItemId, THRESHOLD, MIN_TEXT };
