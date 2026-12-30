@@ -3,21 +3,18 @@ const { toNumber } = require('../utils/serializers');
 const { LAYERS } = require('../validators/map.validator');
 const { outageStatus, endOf } = require('../utils/outageSerializers');
 
-const LIMIT = 300; // per layer, so one busy layer cannot hide the others
+const LIMIT = 300;
 
 const inBox = (bbox) => (bbox ? { longitude: { gte: bbox[0], lte: bbox[2] }, latitude: { gte: bbox[1], lte: bbox[3] } } : {});
 
 const feature = (layer, id, lng, lat, properties) => ({
   type: 'Feature',
-  geometry: { type: 'Point', coordinates: [toNumber(lng), toNumber(lat)] }, // GeoJSON order: lng, lat
+  geometry: { type: 'Point', coordinates: [toNumber(lng), toNumber(lat)] },
   properties: { layer, id, ...properties },
 });
 
 const WATER_LABEL = { pending: 'Unverified citizen report', verified: 'Verified by moderator' };
 
-
-// Published notices that are ongoing now or start within 24 hours. An outage is shown at the centre
-// of its area (areas are points in this system), so areas without coordinates are skipped.
 async function outages(bbox) {
   const now = new Date();
   const rows = await prisma.outageNotice.findMany({
@@ -40,7 +37,6 @@ async function outages(bbox) {
 
 const LOADERS = { waterlogging, city_reports: cityReports, lost_found: lostFound, outages };
 
-// Spam and duplicate reports are hidden. Resolved problems are no longer shown.
 async function cityReports(bbox) {
   const rows = await prisma.cityReport.findMany({
     where: { isSpam: false, duplicateOfId: null, status: { not: 'resolved' }, ...inBox(bbox) },
@@ -52,8 +48,6 @@ async function cityReports(bbox) {
       category: r.category, status: r.status, description: r.description, created_at: r.createdAt,
     }));
 }
-
-// Only active posts with a pinned location. The poster's identity is never included.
 async function lostFound(bbox) {
   const where = { status: 'active', latitude: { not: null }, longitude: { not: null } };
   if (bbox) {
@@ -67,7 +61,6 @@ async function lostFound(bbox) {
     }));
 }
 
-// FR-09 / FR-12: one map for all layers. A failing layer is reported, the others still load.
 async function getMap({ layers = LAYERS, bbox } = {}) {
   const results = await Promise.allSettled(layers.map((l) => LOADERS[l](bbox)));
   const features = [];
