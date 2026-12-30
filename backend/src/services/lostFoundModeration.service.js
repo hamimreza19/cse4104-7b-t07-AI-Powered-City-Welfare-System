@@ -3,7 +3,6 @@ const AppError = require('../utils/AppError');
 const { getPagination, paginated } = require('../utils/pagination');
 const { serializeItem } = require('../utils/lostFoundSerializers');
 
-// FR-52: the moderation queue. Flagged = has at least one pending report.
 async function queue(query) {
   const { page, limit, skip } = getPagination(query);
   const where = { status: { not: 'removed' } };
@@ -32,8 +31,6 @@ async function queue(query) {
   }));
   return paginated(rows, total, page, limit);
 }
-
-// FR-52 / FR-54: remove a suspicious post. The row is kept; the action is logged.
 async function removeItem(moderatorId, id, reason) {
   await prisma.$transaction(async (tx) => {
     const item = await tx.lostFoundItem.findUnique({ where: { id } });
